@@ -1,22 +1,32 @@
 """
-CS 230 Final Project: Meteor MythBusters.
 
-Name: Zoi Maria Petridou
+CS 230 Final Project: Cosmic Clues
+Student: Zoi Petridou
+Section: 5
+Dataset: NASA Fireballs (nasa_fireballs.csv)
+App: https://cosmic-clues.streamlit.app/
+AI tool used: OpenAI ChatGPT
 
-Interactive NASA Fireballs explorer for high school students.
+This app lets high school students investigate NASA fireball records through
+three short missions. Students predict an answer and then examine the data.
 
-AI coding partner: OpenAI ChatGPT. 
-AI-generated suggestions were reviewed, and revised.
+Run locally: py -m streamlit run finalproject.py
 
-Run with: streamlit run finalproject.py
 """
+
 # #[DEPLOY]
-# Link: [paste the real https://...streamlit.app/ URL once the app is live]
-# I kept finalproject.py and nasa_fireballs.csv together so the app can find
-# the data on Streamlit Cloud, not just on my computer. The file path below
-# is relative to this Python file. I tested the local app with Streamlit,
-# Pandas, and PyDeck. After publishing, I will add my actual live app URL
-# and document any deployment issue I encountered.
+# Link: https://cosmic-clues.streamlit.app/
+# The Python file and NASA CSV are in the same project folder.
+# I used a path based on this file's location so the data can be found
+# both in VS Code and when the project runs on Streamlit Cloud.
+# The app uses Streamlit, Pandas, and PyDeck for the interactive maps.
+# Deployment issue encountered: When I first uploaded my project to GitHub, I accidentally
+# forgot to include the nasa_fireballs.csv file. This meant
+# that Streamlit could not access the data needed to run
+# the application. I fixed this by uploading the CSV file
+# to the same repository folder as finalproject.py.
+# I also made sure to use a relative file path so the
+# application could locate the dataset when deployed.
 
 from pathlib import Path
 import pandas as pd
@@ -49,42 +59,19 @@ def load_data():
     return data
 
 
-# #[AI_REWRITE]
-# Original AI-generated function (preserved and commented out):
-# def filter_fireballs(data, year=None, min_energy=0):
-#     filtered = data.copy()
-#     if year is not None:
-#         filtered = filtered[filtered["year"] == year]
-#     filtered = filtered[filtered["energy"] >= min_energy]
-#     return filtered
-#
-# Why rewritten: the old function always filtered out missing energy values,
-# even for the monthly count where energy should not matter.
-# The revised function filters energy only when explicitly requested.
-# It also handles a year range for Mission 3 without repeating code.
-
-# #[REUSE_FUNC] REVISE / REWRITE
-# I changed the filtering function because the first version checked energy
-# even when I just wanted to count events by year. Now each filter is optional.
-# For example, year=2025 looks at all 2025 records, while min_energy=5
-# only keeps records with energy of at least 5. I use this same function
-# in all three missions instead of writing separate filters each time.
+# I use the same filtering function in all three missions. If a filter is not
+# selected, its value is None and the function leaves that part of the data alone.
 def filter_fireballs(data, year=None, min_energy=None, start_year=None, end_year=None):
-    """Return observations matching optional year and energy filters."""
-    # Begin with the provided dataframe; Boolean filtering creates new results.
+    """Keep events matching the filters the student actually selected."""
     filtered = data
-    # Apply a single-year filter only when one is provided.
     if year is not None:
         filtered = filtered[filtered["year"] == year]
-    # Apply the energy threshold only if the user asks for it.
     if min_energy is not None:
         filtered = filtered[filtered["energy"] >= min_energy]
-    # Optionally restrict records to a period for the scatter chart.
     if start_year is not None:
         filtered = filtered[filtered["year"] >= start_year]
     if end_year is not None:
         filtered = filtered[filtered["year"] <= end_year]
-    # Give the calling analysis its filtered rows.
     return filtered
 
 
@@ -163,28 +150,52 @@ MEASUREMENTS = {
 }
 
 
+# #[AI_REWRITE] REVISE / REWRITE (extra credit)
+# ORIGINAL AI FUNCTION (commented out so it does not run):
+# def find_velocity_counterexample(data):
+#     usable = data.dropna(subset=["vel", "energy"]).sort_values("vel")
+#     strongest_slower = None
+#     for record in usable.itertuples(index=False):
+#         if strongest_slower is not None:
+#             if record.vel > strongest_slower.vel and record.energy < strongest_slower.energy:
+#                 return strongest_slower, record
+#         if strongest_slower is None or record.energy > strongest_slower.energy:
+#             strongest_slower = record
+#     return None
+#
+# REWRITTEN FUNCTION:
+# I found the running-best-event approach hard to follow, so this version checks
+# pairs of fireballs directly. The nested loops are longer to run but easier to
+# explain: it looks for a slower event that released more radiated energy.
 def find_velocity_counterexample(data):
-    """Find a slower, more energetic event and a faster, less energetic one.
+    """Find two recorded events disproving 'faster always means more energy'."""
+    # Only compare records with both measurements available.
+    usable = data.dropna(subset=["vel", "energy"])
 
-    A single pair disproves the claim that higher speed *always* means more
-    radiated energy. Do not treat these two readings as causal evidence.
-    """
-    usable = data.dropna(subset=["vel", "energy"]).sort_values("vel")
-    strongest_slower = None
-    for record in usable.itertuples(index=False):
-        if strongest_slower is not None:
-            if record.vel > strongest_slower.vel and record.energy < strongest_slower.energy:
-                return strongest_slower, record
-        if strongest_slower is None or record.energy > strongest_slower.energy:
-            strongest_slower = record
+    # Go through each event as a possible slower fireball.
+    for slower in usable.itertuples(index=False):
+        # Compare it with each event that could be faster.
+        for faster in usable.itertuples(index=False):
+            # Return the first pair where faster speed has lower energy.
+            if slower.vel < faster.vel and slower.energy > faster.energy:
+                return slower, faster
+
+    # If no pair meets both conditions, there is no counterexample here.
     return None
 
 
-def show_mission_intro(title, question):
-    """Keep the student-facing prediction instructions consistent."""
+# #[REUSE_FUNC] REVISE / REWRITE (required skill)
+# I reorganized the repeated mission introductions into one function.
+# This one function introduces each of the three missions instead of repeating
+# the same header, question and instructions in three places. The hint has a
+# default value, so each mission can use the standard directions or change them.
+# For example, calling show_mission_intro("Mission 1", "Which month?") shows
+# that title, that question, and the standard prediction instructions.
+def show_mission_intro(title, question, hint="Make a prediction, then reveal the NASA evidence. Try changing a filter and investigate again."):
+    """Display a mission's title, question, and optional student instructions."""
     st.header(title)
     st.write(question)
-    st.caption("Make a prediction, then reveal the NASA evidence. Try changing a filter and investigate again.")
+    st.caption(hint)
 
 
 def main():
@@ -347,7 +358,7 @@ def main():
             st.caption("Reveal the scatter plot and evidence after making your prediction.")
 
     st.divider()
-    st.caption("Data: NASA Fireballs CSV supplied for CS 230. These are detected events, not a complete count of all meteors. The latest year may be incomplete.")
+    st.caption("About the data: Cosmic Clues uses NASA’s Fireballs dataset (nasa_fireballs.csv). Not every fireball is detected or recorded, and the most recent year may contain incomplete data.")
 
 
 if __name__ == "__main__":
