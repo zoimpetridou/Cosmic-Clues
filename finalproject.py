@@ -250,7 +250,7 @@ def main():
                 else:
                     st.info(f"You predicted {guess_month}; the highest count was {max_manual} in {', '.join(busiest)}.")
                 st.write("**Science takeaway:** These numbers represent recorded detections. A higher count does not prove that more fireballs actually occurred in that month.")
-                if manual_counts != pandas_counts:
+               if not counts_match:
                     st.warning("An inconsistency was found in the monthly counts.")
                 
                 if manual_max != pandas_max:
