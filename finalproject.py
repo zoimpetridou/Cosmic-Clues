@@ -250,10 +250,11 @@ def main():
                 else:
                     st.info(f"You predicted {guess_month}; the highest count was {max_manual} in {', '.join(busiest)}.")
                 st.write("**Science takeaway:** These numbers represent recorded detections. A higher count does not prove that more fireballs actually occurred in that month.")
-                if counts_match and max_match:
-                    st.caption("Code verification: the monthly loop/dictionary and Pandas counts match; the manual maximum matches Pandas .max().")
-                else:
-                    st.error("A verification check failed; review the two counting methods.")
+                if manual_counts != pandas_counts:
+                    st.warning("An inconsistency was found in the monthly counts.")
+                
+                if manual_max != pandas_max:
+                    st.warning("An inconsistency was found in the maximum calculation.")
                 with st.expander("Inspect monthly counts"):
                     st.dataframe(chart_data, width="stretch")
         elif not reveal1:
